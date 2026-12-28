@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic Test Explainer — AI Connect demo</title>
+<meta name="description" content="An educational calculator for predictive values, with a TensorPass AI Connect chat that uses local browser tools.">
+<style>
+:root{--aic-accent:#175e63;--aic-radius:14px;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f4f7f7;color:#17323a;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:2rem 1rem 4rem}h1{line-height:1.15;margin:.2rem 0}.lede{font-size:1.12rem;max-width:46rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;align-items:start;margin-top:1.5rem}
+.card{background:#fff;border:1px solid #d7e3e3;border-radius:16px;padding:1.25rem;box-shadow:0 2px 10px rgb(23 50 58/.06)}
+label{display:block;font-weight:650;margin:.9rem 0 .25rem}input{width:100%;padding:.65rem;border:1px solid #9db8ba;border-radius:8px;font:inherit}
+button{margin-top:1rem;padding:.7rem 1.1rem;border:0;border-radius:999px;background:#175e63;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #f2b705;outline-offset:2px}.note,.small{color:#49666c}.error{color:#9b1c1c;font-weight:650}
+dl{display:grid;grid-template-columns:1fr auto;gap:.35rem 1rem}dt{font-weight:650}dd{margin:0;font-variant-numeric:tabular-nums}
+a{color:#0f5f8f}footer{margin-top:2rem}
+</style>
+</head>
+<body>
+<main>
+<p class="small"><strong>Educational demo — not medical advice.</strong> It does not diagnose, treat or assess any person.</p>
+<h1>Why prevalence changes what a test result means</h1>
+<p class="lede">Enter a hypothetical prevalence, sensitivity and specificity. The calculator works entirely in your browser and shows the positive and negative predictive values. The AI Connect chat beside it can call the same calculations as local tools, so the model does not have to do the arithmetic itself.</p>
+<div class="grid">
+<section class="card" aria-labelledby="calc-heading">
+<h2 id="calc-heading">Predictive-value calculator</h2>
+<form id="calculator">
+<label for="prevalence">Prevalence before testing (%)</label>
+<input id="prevalence" name="prevalence" type="number" min="0.01" max="99.99" step="any" value="1" required>
+<label for="sensitivity">Sensitivity (%)</label>
+<input id="sensitivity" name="sensitivity" type="number" min="0.01" max="99.99" step="any" value="95" required>
+<label for="specificity">Specificity (%)</label>
+<input id="specificity" name="specificity" type="number" min="0.01" max="99.99" step="any" value="95" required>
+<button type="submit">Calculate</button>
+<p id="error" class="error" role="alert"></p>
+</form>
+<div id="result" aria-live="polite"></div>
+<p class="note">Worked example: at 1% prevalence, a test with 95% sensitivity and 95% specificity has a positive predictive value of about 16.1% — most positive results are false positives in that hypothetical population.</p>
+</section>
+<section class="card" aria-labelledby="chat-heading">
+<h2 id="chat-heading">Ask with AI Connect</h2>
+<p class="note">The chat runs on the visitor's own connected AI account through TensorPass AI Connect. Its two tools run locally in this page: one calculates predictive values and one explains terms.</p>
+<aiconnect-chat variant="inline" heading="Diagnostic Test Explainer" intro="Ask about sensitivity, specificity or predictive values." placeholder="For example: prevalence 1%, sensitivity 95%, specificity 95% — what does a positive result mean?" suggestions='["What is the difference between sensitivity and positive predictive value?","Calculate for prevalence 1%, sensitivity 95% and specificity 95%","Why does prevalence change the meaning of a positive result?"]' tool-labels='{"calculate_predictive_values":"Calculating predictive values","explain_term":"Looking up the term"}' system="You are an educational explainer for diagnostic-test statistics. You are not a clinician and must not diagnose, assess risk for, or advise any individual. Always use calculate_predictive_values for numerical predictive-value, likelihood-ratio or expected-count calculations instead of doing arithmetic yourself. Use explain_term for definitions of sensitivity, specificity, prevalence, positive predictive value, negative predictive value and likelihood ratio. State assumptions, distinguish hypothetical population figures from a person's own probability, and recommend discussing personal results with a qualified clinician."></aiconnect-chat>
+</section>
+</div>
+<footer class="small">
+<p>Built as a small open-source integration demo for <a href="https://github.com/tensorpass/aiconnect">tensorpass/aiconnect</a>, using its Web Components script and local <code>tools</code> property. To enable TensorPass free answers, Sign in with TensorPass and Explore listing on a deployed copy, add that site's own <code>data-site-key</code> to the AI Connect script tag.</p>
+<p>Built with AI assistance (Muse Spark). The calculator logic is plain JavaScript in this file and can be checked without the chat.</p>
+</footer>
+</main>
+<script>
+const GLOSSARY={
+"sensitivity":"Sensitivity is the proportion of people with the condition who test positive.",
+"specificity":"Specificity is the proportion of people without the condition who test negative.",
+"prevalence":"Prevalence is the proportion of the tested population who have the condition before the test result is known. In an individual assessment, a clinician may instead start from a pre-test probability.",
+"positive predictive value":"Positive predictive value is the proportion of positive results that are true positives in the stated population. It rises as prevalence rises, even when sensitivity and specificity stay the same.",
+"negative predictive value":"Negative predictive value is the proportion of negative results that are true negatives in the stated population.",
+"likelihood ratio":"A likelihood ratio compares how likely a result is with the condition versus without it. LR+ = sensitivity / (1 - specificity); LR- = (1 - sensitivity) / specificity."
+};
+function calculate(prevalencePercent,sensitivityPercent,specificityPercent){
+const p=Number(prevalencePercent)/100,se=Number(sensitivityPercent)/100,sp=Number(specificityPercent)/100;
+if(![p,se,sp].every(v=>Number.isFinite(v)&&v>0&&v<1))throw new Error("Prevalence, sensitivity and specificity must each be greater than 0% and less than 100%.");
+const ppv=(se*p)/((se*p)+((1-sp)*(1-p)));
+const npv=(sp*(1-p))/((sp*(1-p))+((1-se)*p));
+const per1000={truePositives:1000*p*se,falseNegatives:1000*p*(1-se),trueNegatives:1000*(1-p)*sp,falsePositives:1000*(1-p)*(1-sp)};
+return{inputsPercent:{prevalence:p*100,sensitivity:se*100,specificity:sp*100},positivePredictiveValuePercent:ppv*100,negativePredictiveValuePercent:npv*100,positiveLikelihoodRatio:se/(1-sp),negativeLikelihoodRatio:(1-se)/sp,expectedPer1000Tested:per1000,interpretation:"These are hypothetical population figures under the stated assumptions, not a diagnosis or a personal risk assessment."};
+}
+const pct=v=>v.toFixed(2)+"%",num=v=>v.toFixed(2);
+document.querySelector("#calculator").addEventListener("submit",event=>{
+event.preventDefault();
+const error=document.querySelector("#error"),result=document.querySelector("#result");
+try{
+const r=calculate(document.querySelector("#prevalence").value,document.querySelector("#sensitivity").value,document.querySelector("#specificity").value);
+error.textContent="";
+result.innerHTML="<h3>Result</h3><dl>"+
+"<dt>Positive predictive value</dt><dd>"+pct(r.positivePredictiveValuePercent)+"</dd>"+
+"<dt>Negative predictive value</dt><dd>"+pct(r.negativePredictiveValuePercent)+"</dd>"+
+"<dt>Positive likelihood ratio</dt><dd>"+num(r.positiveLikelihoodRatio)+"</dd>"+
+"<dt>Negative likelihood ratio</dt><dd>"+num(r.negativeLikelihoodRatio)+"</dd>"+
+"<dt>Expected true positives / 1,000</dt><dd>"+num(r.expectedPer1000Tested.truePositives)+"</dd>"+
+"<dt>Expected false positives / 1,000</dt><dd>"+num(r.expectedPer1000Tested.falsePositives)+"</dd>"+
+"<dt>Expected true negatives / 1,000</dt><dd>"+num(r.expectedPer1000Tested.trueNegatives)+"</dd>"+
+"<dt>Expected false negatives / 1,000</dt><dd>"+num(r.expectedPer1000Tested.falseNegatives)+"</dd></dl>";
+}catch(e){result.innerHTML="";error.textContent=e.message;}
+});
+document.querySelector("aiconnect-chat").tools={
+async listTools(){return[
+{name:"calculate_predictive_values",description:"Calculate positive and negative predictive values, likelihood ratios and expected counts per 1,000 tested from prevalence, sensitivity and specificity percentages. Use this for every such numerical calculation.",inputSchema:{type:"object",properties:{prevalencePercent:{type:"number",description:"Prevalence before testing, as a percentage greater than 0 and less than 100"},sensitivityPercent:{type:"number",description:"Sensitivity as a percentage greater than 0 and less than 100"},specificityPercent:{type:"number",description:"Specificity as a percentage greater than 0 and less than 100"}},required:["prevalencePercent","sensitivityPercent","specificityPercent"]}},
+{name:"explain_term",description:"Return a plain-English definition of a diagnostic-test statistics term.",inputSchema:{type:"object",properties:{term:{type:"string",description:"One of: sensitivity, specificity, prevalence, positive predictive value, negative predictive value, likelihood ratio"}},required:["term"]}}
+];},
+async callTool(name,args){
+if(name==="calculate_predictive_values")return JSON.stringify(calculate(args.prevalencePercent,args.sensitivityPercent,args.specificityPercent));
+if(name==="explain_term"){const term=String(args.term||"").trim().toLowerCase();if(GLOSSARY[term])return GLOSSARY[term];throw new Error("Unknown term: "+term);}
+throw new Error("Unknown tool: "+name);
+}
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js" defer></script>
+</body>
+</html>
